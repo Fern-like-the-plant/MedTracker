@@ -464,6 +464,7 @@ const usageAvailableQuantity = document.getElementById("usageAvailableQuantity")
 
 
 
+
 // ==========================================
 // OPEN EDIT FORM WITH EXISTING INFORMATION
 // ==========================================
@@ -560,11 +561,6 @@ inventoryList.addEventListener("click", async (event) => {
   }
 
 });
-
-
-// ==========================================
-// SAVE EDITED MEDICATION
-// ==========================================
 
 editMedicationForm.addEventListener("submit", async (event) => {
 
