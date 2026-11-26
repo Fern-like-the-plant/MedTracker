@@ -466,6 +466,11 @@ const usageAvailableQuantity = document.getElementById("usageAvailableQuantity")
 // OPEN EDIT FORM WITH EXISTING INFORMATION
 // ==========================================
 
+
+// ==========================================
+// OPEN EDIT FORM WITH EXISTING INFORMATION
+// ==========================================
+
 inventoryList.addEventListener("click", async (event) => {
 
   const editButton = event.target.closest(".edit-medication-button");
@@ -507,12 +512,14 @@ inventoryList.addEventListener("click", async (event) => {
       medication.quantity ?? "";
 
     document.getElementById("editUnit").value =
-    
-    (
-  documconfigureQuantityInputent.getElementById("editQuantity"),
-  medication.unit
-);
       medication.unit || "";
+
+    // Configure quantity input based on medication unit
+
+    configureQuantityInput(
+      document.getElementById("editQuantity"),
+      medication.unit
+    );
 
     document.getElementById("editExpiryDate").value =
       medication.expiryDate
@@ -726,6 +733,11 @@ document.addEventListener("keydown", (event) => {
 // OPEN USAGE POP-UP
 // ==========================================
 
+
+// ==========================================
+// OPEN USAGE POP-UP
+// ==========================================
+
 inventoryList.addEventListener("click", async (event) => {
 
   const usageButton = event.target.closest(".record-usage-button");
@@ -767,11 +779,12 @@ inventoryList.addEventListener("click", async (event) => {
     const amountInput = document.getElementById("amountUsed");
 
     amountInput.max = medication.quantity;
+
     configureQuantityInput(
-  amountUsed,
-  medication.unit,
-  true
-);
+      amountInput,
+      medication.unit,
+      true
+    );
 
     openUsageModal();
 
@@ -783,7 +796,6 @@ inventoryList.addEventListener("click", async (event) => {
   }
 
 });
-
 
 // ==========================================
 // SAVE MEDICATION USAGE
