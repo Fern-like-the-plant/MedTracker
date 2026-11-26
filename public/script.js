@@ -1,0 +1,913 @@
+
+// ==========================================
+// MEDTRACKER - ELEMENTS
+// ==========================================
+
+const medicationForm = document.getElementById("medicationForm");
+const formMessage = document.getElementById("formMessage");
+const submitButton = document.getElementById("submitButton");
+
+const inventoryList = document.getElementById("inventoryList");
+const inventoryMessage = document.getElementById("inventoryMessage");
+const refreshButton = document.getElementById("refreshInventory");
+
+const totalMedications = document.getElementById("totalMedications");
+const lowStockCount = document.getElementById("lowStockCount");
+const expiredCount = document.getElementById("expiredCount");
+
+// Edit medication pop-up elements
+const editModal = document.getElementById("editModal");
+const editMedicationForm = document.getElementById("editMedicationForm");
+const editFormMessage = document.getElementById("editFormMessage");
+const cancelEditButton = document.getElementById("cancelEditButton");
+const saveEditButton = document.getElementById("saveEditButton");
+const currentMedicationImage = document.getElementById("currentMedicationImage");
+
+
+// ==========================================
+// HELPER FUNCTIONS
+// ==========================================
+
+// Prevent medication information from being
+// interpreted as HTML.
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => {
+    const entities = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    };
+
+    return entities[character];
+  });
+}
+
+
+// Format dates for display.
+
+function formatDate(dateValue) {
+  const date = new Date(dateValue);
+
+  return date.toLocaleDateString("en-CA", {
+    year: "numeric",
+    month: "long",
+    day: "numeric"
+  });
+}
+
+
+// Compare expiry dates using calendar days.
+
+function getDateDifference(expiryDate) {
+  const today = new Date();
+  const expiry = new Date(expiryDate);
+
+  today.setHours(0, 0, 0, 0);
+  expiry.setHours(0, 0, 0, 0);
+
+  return Math.ceil(
+    (expiry - today) / (1000 * 60 * 60 * 24)
+  );
+}
+
+
+// ==========================================
+// MEDICATION STATUS
+// ==========================================
+
+function getMedicationStatus(medication) {
+  const daysUntilExpiry = getDateDifference(
+    medication.expiryDate
+  );
+
+  const isExpired = daysUntilExpiry < 0;
+
+  const isLowStock =
+    medication.quantity <= medication.lowStockThreshold;
+
+  const isExpiringSoon =
+    daysUntilExpiry >= 0 && daysUntilExpiry <= 30;
+
+  if (isExpired) {
+    return {
+      label: "Expired",
+      className: "status-expired"
+    };
+  }
+
+  if (isLowStock) {
+    return {
+      label: "Low stock",
+      className: "status-low-stock"
+    };
+  }
+
+  if (isExpiringSoon) {
+    return {
+      label: "Expiring soon",
+      className: "status-expiring"
+    };
+  }
+
+  return {
+    label: "In stock",
+    className: "status-in-stock"
+  };
+}
+
+
+// ==========================================
+// DISPLAY MEDICATION CARDS
+// ==========================================
+
+function displayMedications(medications) {
+
+  inventoryList.innerHTML = "";
+
+  if (medications.length === 0) {
+    inventoryList.innerHTML = `
+      <p id="inventoryMessage">
+        No medications found. Add your first medication above!
+      </p>
+    `;
+
+    return;
+  }
+
+  medications.forEach((medication) => {
+
+    const status = getMedicationStatus(medication);
+
+    const imageURL = medication.medicationImage?.url;
+
+    const imageHTML = imageURL
+      ? `
+        <img
+          src="${escapeHTML(imageURL)}"
+          alt="${escapeHTML(medication.medicationName)}"
+          class="medication-image"
+        >
+      `
+      : `
+        <div class="medication-image"
+             role="img"
+             aria-label="No medication photo available">
+          <span>No photo</span>
+        </div>
+      `;
+
+    const card = document.createElement("article");
+
+    card.className = "medication-card";
+
+    card.innerHTML = `
+      ${imageHTML}
+
+      <div class="medication-details">
+
+        <h3>${escapeHTML(medication.medicationName)}</h3>
+
+        <p>
+          <strong>Type:</strong>
+          ${escapeHTML(medication.medicationType)}
+        </p>
+
+        <p>
+          <strong>Quantity:</strong>
+          ${escapeHTML(medication.quantity)}
+          ${escapeHTML(medication.unit)}
+        </p>
+
+        <p>
+          <strong>Expiry:</strong>
+          ${formatDate(medication.expiryDate)}
+        </p>
+
+        ${
+          medication.description
+            ? `<p><strong>Notes:</strong>
+               ${escapeHTML(medication.description)}</p>`
+            : ""
+        }
+
+<span class="medication-status ${status.className}">
+  ${status.label}
+</span>
+
+<div class="medication-actions">
+
+  <button
+    type="button"
+    class="record-usage-button"
+    data-id="${escapeHTML(medication._id)}"
+  >
+    Record usage
+  </button>
+
+  <button
+    type="button"
+    class="edit-medication-button"
+    data-id="${escapeHTML(medication._id)}"
+  >
+    Edit medication
+  </button>
+
+<button
+  class="delete-medication-button"
+  data-id="${medication._id}"
+  type="button"
+>
+  Delete
+</button>
+
+</div>
+
+      </div>
+    `;
+
+    inventoryList.appendChild(card);
+
+  });
+}
+
+
+// ==========================================
+// UPDATE INVENTORY SUMMARY
+// ==========================================
+
+function updateInventorySummary(medications) {
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const lowStock = medications.filter((medication) => {
+    return medication.quantity <= medication.lowStockThreshold;
+  });
+
+  const expired = medications.filter((medication) => {
+    return getDateDifference(medication.expiryDate) < 0;
+  });
+
+  totalMedications.textContent = medications.length;
+  lowStockCount.textContent = lowStock.length;
+  expiredCount.textContent = expired.length;
+}
+
+
+// ==========================================
+// LOAD MEDICATIONS FROM MONGODB
+// ==========================================
+
+async function loadInventory() {
+
+  inventoryList.innerHTML = "<p>Loading inventory...</p>";
+
+  refreshButton.disabled = true;
+  refreshButton.textContent = "Loading...";
+
+  try {
+
+    const response = await fetch("/api/medications");
+
+    if (!response.ok) {
+      throw new Error("Unable to load your medication inventory.");
+    }
+
+    const medications = await response.json();
+
+    updateInventorySummary(medications);
+
+    displayMedications(medications);
+
+  } catch (error) {
+
+    console.error("Inventory error:", error);
+
+    inventoryList.innerHTML = `
+      <p class="error">
+        Unable to load medications. Please try again.
+      </p>
+    `;
+
+  } finally {
+
+    refreshButton.disabled = false;
+    refreshButton.textContent = "Refresh";
+
+  }
+}
+
+
+// ==========================================
+// ADD NEW MEDICATION
+// ==========================================
+
+medicationForm.addEventListener("submit", async (event) => {
+
+  event.preventDefault();
+
+  formMessage.textContent = "";
+  formMessage.className = "";
+
+  // Check image size
+
+  const imageInput = document.getElementById("medicationImage");
+  const image = imageInput.files[0];
+
+  if (image && image.size > 5 * 1024 * 1024) {
+
+    formMessage.textContent =
+      "Your image must be smaller than 5 MB.";
+
+    formMessage.className = "error";
+
+    return;
+  }
+
+  const formData = new FormData(medicationForm);
+
+  submitButton.disabled = true;
+  submitButton.textContent = "Saving medication...";
+
+  try {
+
+    const response = await fetch("/api/medications", {
+      method: "POST",
+      body: formData
+    });
+
+    const responseText = await response.text();
+
+    let result;
+
+    try {
+      result = responseText ? JSON.parse(responseText) : {};
+    } catch (error) {
+      throw new Error(
+        "The server returned an unexpected response."
+      );
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        result.message || "Unable to save medication."
+      );
+    }
+
+    // Show confirmation
+
+    formMessage.textContent =
+      "Medication added successfully!";
+
+    formMessage.className = "success";
+
+    // Clear form
+
+    medicationForm.reset();
+
+    // Refresh inventory automatically
+
+    await loadInventory();
+
+  } catch (error) {
+
+    console.error("Error:", error);
+
+    formMessage.textContent = error.message;
+    formMessage.className = "error";
+
+  } finally {
+
+    submitButton.disabled = false;
+    submitButton.textContent = "Add to inventory";
+
+  }
+
+});
+
+
+// ==========================================
+// REFRESH INVENTORY BUTTON
+// ==========================================
+
+refreshButton.addEventListener("click", loadInventory);
+
+
+// ==========================================
+// LOAD INVENTORY WHEN PAGE OPENS
+// ==========================================
+
+document.addEventListener("DOMContentLoaded", loadInventory);
+
+
+// ==========================================
+// EDIT MEDICATION FUNCTION
+// ==========================================
+
+// ==========================================
+// EDIT MEDICATION POP-UP
+// ==========================================
+
+// Open the pop-up
+function openEditModal() {
+  editModal.classList.add("active");
+  editModal.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+}
+
+// Close the pop-up
+function closeEditModal() {
+  editModal.classList.remove("active");
+  editModal.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
+
+  editMedicationForm.reset();
+  editFormMessage.textContent = "";
+  editFormMessage.className = "";
+  currentMedicationImage.innerHTML = "";
+}
+
+// Close using Cancel
+cancelEditButton.addEventListener("click", closeEditModal);
+
+// Close if the user clicks outside the form
+editModal.addEventListener("click", (event) => {
+  if (event.target === editModal) {
+    closeEditModal();
+  }
+});
+
+// Close using Escape
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key === "Escape" &&
+    editModal.classList.contains("active")
+  ) {
+    closeEditModal();
+  }
+});
+
+// Record usage pop-up elements
+const usageModal = document.getElementById("usageModal");
+const usageForm = document.getElementById("usageForm");
+const usageFormMessage = document.getElementById("usageFormMessage");
+
+const cancelUsageButton = document.getElementById("cancelUsageButton");
+const saveUsageButton = document.getElementById("saveUsageButton");
+
+const usageMedicationId = document.getElementById("usageMedicationId");
+const usageMedicationName = document.getElementById("usageMedicationName");
+const usageAvailableQuantity = document.getElementById("usageAvailableQuantity");
+
+// ==========================================
+// OPEN EDIT FORM WITH EXISTING INFORMATION
+// ==========================================
+
+inventoryList.addEventListener("click", async (event) => {
+
+  const editButton = event.target.closest(".edit-medication-button");
+
+  if (!editButton) return;
+
+  const medicationId = editButton.dataset.id;
+
+  try {
+
+    const response = await fetch("/api/medications");
+
+    if (!response.ok) {
+      throw new Error("Unable to retrieve medication.");
+    }
+
+    const medications = await response.json();
+
+    const medication = medications.find(
+      (item) => item._id === medicationId
+    );
+
+    if (!medication) {
+      throw new Error("Medication not found.");
+    }
+
+    // Fill in the existing medication information
+
+    document.getElementById("editMedicationId").value =
+      medication._id;
+
+    document.getElementById("editMedicationName").value =
+      medication.medicationName || "";
+
+    document.getElementById("editMedicationType").value =
+      medication.medicationType || "";
+
+    document.getElementById("editQuantity").value =
+      medication.quantity ?? "";
+
+    document.getElementById("editUnit").value =
+    
+    (
+  documconfigureQuantityInputent.getElementById("editQuantity"),
+  medication.unit
+);
+      medication.unit || "";
+
+    document.getElementById("editExpiryDate").value =
+      medication.expiryDate
+        ? new Date(medication.expiryDate).toISOString().slice(0, 10)
+        : "";
+
+    document.getElementById("editLowStockThreshold").value =
+      medication.lowStockThreshold ?? 5;
+
+    document.getElementById("editDescription").value =
+      medication.description || "";
+
+    // Show the existing medication photo
+
+    if (medication.medicationImage?.url) {
+
+      currentMedicationImage.innerHTML = `
+        <p><strong>Current photo:</strong></p>
+        <img
+          src="${escapeHTML(medication.medicationImage.url)}"
+          alt="Current medication photo"
+        >
+      `;
+
+    } else {
+
+      currentMedicationImage.innerHTML =
+        "<p>No current photo.</p>";
+
+    }
+
+    // Open the pop-up
+
+    openEditModal();
+
+  } catch (error) {
+
+    console.error("Edit medication error:", error);
+    alert(error.message);
+
+  }
+
+});
+
+
+// ==========================================
+// SAVE EDITED MEDICATION
+// ==========================================
+
+editMedicationForm.addEventListener("submit", async (event) => {
+
+  event.preventDefault();
+
+  editFormMessage.textContent = "";
+  editFormMessage.className = "";
+
+  const imageInput = document.getElementById("editMedicationImage");
+  const image = imageInput.files[0];
+
+  // Check image size
+
+  if (image && image.size > 5 * 1024 * 1024) {
+
+    editFormMessage.textContent =
+      "Your image must be smaller than 5 MB.";
+
+    editFormMessage.className = "error";
+
+    return;
+  }
+
+  const medicationId =
+    document.getElementById("editMedicationId").value;
+
+  // Collect the updated information
+
+  const formData = new FormData();
+
+  formData.append(
+    "medicationName",
+    document.getElementById("editMedicationName").value.trim()
+  );
+
+  formData.append(
+    "medicationType",
+    document.getElementById("editMedicationType").value
+  );
+
+  formData.append(
+    "quantity",
+    document.getElementById("editQuantity").value
+  );
+
+  formData.append(
+    "unit",
+    document.getElementById("editUnit").value
+  );
+
+  formData.append(
+    "expiryDate",
+    document.getElementById("editExpiryDate").value
+  );
+
+  formData.append(
+    "lowStockThreshold",
+    document.getElementById("editLowStockThreshold").value
+  );
+
+  formData.append(
+    "description",
+    document.getElementById("editDescription").value
+  );
+
+  // Only send an image if the user selected a replacement
+
+  if (image) {
+    formData.append("medicationImage", image);
+  }
+
+  saveEditButton.disabled = true;
+  saveEditButton.textContent = "Saving changes...";
+
+  try {
+
+    const response = await fetch(
+      `/api/medications/${encodeURIComponent(medicationId)}`,
+      {
+        method: "PUT",
+        body: formData
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.message || "Unable to update medication."
+      );
+    }
+
+    editFormMessage.textContent =
+      "Medication updated successfully!";
+
+    editFormMessage.className = "success";
+
+    await loadInventory();
+
+    closeEditModal();
+
+  } catch (error) {
+
+    console.error("Edit medication error:", error);
+
+    editFormMessage.textContent = error.message;
+    editFormMessage.className = "error";
+
+  } finally {
+
+    saveEditButton.disabled = false;
+    saveEditButton.textContent = "Save changes";
+
+  }
+
+});
+
+
+// ==========================================
+// RECORD MEDICATION USAGE POP-UP
+// ==========================================
+
+// Open usage pop-up
+function openUsageModal() {
+  usageModal.classList.add("active");
+  usageModal.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+}
+
+// Close usage pop-up
+function closeUsageModal() {
+  usageModal.classList.remove("active");
+  usageModal.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
+
+  usageForm.reset();
+  usageFormMessage.textContent = "";
+  usageFormMessage.className = "";
+}
+
+// Cancel button
+cancelUsageButton.addEventListener("click", closeUsageModal);
+
+// Click outside to close
+usageModal.addEventListener("click", (event) => {
+  if (event.target === usageModal) {
+    closeUsageModal();
+  }
+});
+
+// Escape key to close
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key === "Escape" &&
+    usageModal.classList.contains("active")
+  ) {
+    closeUsageModal();
+  }
+});
+
+
+// ==========================================
+// OPEN USAGE POP-UP
+// ==========================================
+
+inventoryList.addEventListener("click", async (event) => {
+
+  const usageButton = event.target.closest(".record-usage-button");
+
+  if (!usageButton) return;
+
+  const medicationId = usageButton.dataset.id;
+
+  try {
+
+    const response = await fetch("/api/medications");
+
+    if (!response.ok) {
+      throw new Error("Unable to retrieve medication.");
+    }
+
+    const medications = await response.json();
+
+    const medication = medications.find(
+      (item) => item._id === medicationId
+    );
+
+    if (!medication) {
+      throw new Error("Medication not found.");
+    }
+
+    // Fill in medication information
+
+    usageMedicationId.value = medication._id;
+
+    usageMedicationName.textContent =
+      medication.medicationName;
+
+    usageAvailableQuantity.textContent =
+      `${medication.quantity} ${medication.unit}`;
+
+    // Prevent entering more than the available amount
+
+    const amountInput = document.getElementById("amountUsed");
+
+    amountInput.max = medication.quantity;
+    configureQuantityInput(
+  amountUsed,
+  medication.unit,
+  true
+);
+
+    openUsageModal();
+
+  } catch (error) {
+
+    console.error("Usage pop-up error:", error);
+    alert(error.message);
+
+  }
+
+});
+
+
+// ==========================================
+// SAVE MEDICATION USAGE
+// ==========================================
+
+usageForm.addEventListener("submit", async (event) => {
+
+  event.preventDefault();
+
+  usageFormMessage.textContent = "";
+  usageFormMessage.className = "";
+
+  const medicationId = usageMedicationId.value;
+
+  const amountUsed = Number(
+    document.getElementById("amountUsed").value
+  );
+
+  if (!Number.isFinite(amountUsed) || amountUsed <= 0) {
+    usageFormMessage.textContent =
+      "Please enter an amount greater than zero.";
+
+    usageFormMessage.className = "error";
+    return;
+  }
+
+  saveUsageButton.disabled = true;
+  saveUsageButton.textContent = "Saving...";
+
+  try {
+
+    const response = await fetch(
+      `/api/medications/${encodeURIComponent(medicationId)}/usage`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          amountUsed
+        })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.message || "Unable to record medication usage."
+      );
+    }
+
+    usageFormMessage.textContent =
+      "Medication usage recorded successfully!";
+
+    usageFormMessage.className = "success";
+
+    // Refresh inventory
+    await loadInventory();
+
+    closeUsageModal();
+
+  } catch (error) {
+
+    console.error("Usage error:", error);
+
+    usageFormMessage.textContent = error.message;
+    usageFormMessage.className = "error";
+
+  } finally {
+
+    saveUsageButton.disabled = false;
+    saveUsageButton.textContent = "Record usage";
+
+  }
+
+});
+function configureQuantityInput(input, unit, isUsage = false) {
+  if (!input) return;
+
+  const decimalUnits = ["ml", "g", "other"];
+  const allowsDecimals = decimalUnits.includes(
+    String(unit || "").toLowerCase().trim()
+  );
+
+  input.step = allowsDecimals ? "0.01" : "1";
+
+  input.min = isUsage
+    ? (allowsDecimals ? "0.01" : "1")
+    : "0";
+}
+
+// Delete medication
+document.getElementById("inventoryList").addEventListener("click", async function (event) {
+  const deleteButton = event.target.closest(".delete-medication-button");
+
+  if (!deleteButton) return;
+
+  const medicationId = deleteButton.dataset.id;
+
+  const confirmed = confirm(
+    "Are you sure you want to delete this medication? This action cannot be undone."
+  );
+
+  if (!confirmed) return;
+
+  try {
+    const response = await fetch(`/api/medications/${medicationId}`, {
+      method: "DELETE"
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "Could not delete medication.");
+    }
+
+    alert("Medication deleted successfully!");
+
+    // Refresh the inventory
+    loadInventory();
+
+  } catch (error) {
+    console.error("Error deleting medication:", error);
+    alert(error.message);
+  }
+});

@@ -1,0 +1,409 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>MedTracker | Medication Inventory</title>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <header class="header">
+    <h1>MedTracker</h1>
+    <p>Your medication inventory, organized.</p>
+  </header>
+
+  <main class="container">
+
+    <!-- ADD MEDICATION SECTION -->
+    <section class="form-card">
+
+      <div class="form-heading">
+        <h2>Add a medication</h2>
+        <p>Enter your medication details to add it to your inventory.</p>
+      </div>
+
+      <form id="medicationForm" enctype="multipart/form-data">
+
+        <div class="form-group">
+          <label for="medicationName">Medication name *</label>
+          <input
+            type="text"
+            id="medicationName"
+            name="medicationName"
+            placeholder="e.g. Tylenol"
+            required
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="medicationType">Medication type *</label>
+          <select id="medicationType" name="medicationType" required>
+            <option value="">Select a medication type</option>
+            <option value="Tablet">Tablet</option>
+            <option value="Capsule">Capsule</option>
+            <option value="Liquid">Liquid</option>
+            <option value="Syrup">Syrup</option>
+            <option value="Lozenge">Lozenge</option>
+            <option value="Injection">Injection</option>
+            <option value="Cream">Cream</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+
+          <div class="form-group">
+            <label for="quantity">Current quantity *</label>
+            <input
+              type="number"
+              id="quantity"
+              name="quantity"
+              min="0"
+              step="1"
+              placeholder="e.g. 30"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="unit">Unit *</label>
+            <select id="unit" name="unit" required>
+              <option value="">Select unit</option>
+              <option value="tablets">Tablets</option>
+              <option value="capsules">Capsules</option>
+              <option value="ml">Millilitres (ml)</option>
+              <option value="g">Grams (g)</option>
+              <option value="doses">Doses</option>
+              <option value="pieces">Pieces</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+
+        </div>
+
+        <div class="form-group">
+          <label for="expiryDate">Expiry date *</label>
+          <input
+            type="date"
+            id="expiryDate"
+            name="expiryDate"
+            required
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="lowStockThreshold">Low inventory alert level</label>
+          <input
+            type="number"
+            id="lowStockThreshold"
+            name="lowStockThreshold"
+            min="0"
+            step="1"
+            value="5"
+          >
+          <small>
+            You'll be alerted when your quantity reaches this amount.
+          </small>
+        </div>
+
+        <div class="form-group">
+          <label for="description">Notes (optional)</label>
+          <textarea
+            id="description"
+            name="description"
+            rows="3"
+            placeholder="Add any useful notes about this medication..."
+          ></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="medicationImage">Medication photo (optional)</label>
+
+          <input
+            type="file"
+            id="medicationImage"
+            name="medicationImage"
+            accept="image/jpeg,image/png,image/webp"
+            capture="camera/environment"
+          >
+
+          <small>
+            Upload a JPG, PNG or WEBP image. Maximum size: 5 MB.
+          </small>
+        </div>
+
+        <button type="submit" id="submitButton">
+          Add to inventory
+        </button>
+
+        <p id="formMessage" role="status"></p>
+
+      </form>
+
+    </section>
+
+    <!-- MEDICATION INVENTORY SECTION -->
+    <section class="inventory-section">
+
+      <div class="inventory-heading">
+        <div>
+          <h2>Your Inventory</h2>
+          <p>View and manage your saved medications.</p>
+        </div>
+
+        <button type="button" id="refreshInventory">
+          Refresh
+        </button>
+      </div>
+
+      <!-- Inventory summary -->
+      <div class="inventory-summary">
+
+        <div class="summary-card">
+          <p>Total medications</p>
+          <h3 id="totalMedications">0</h3>
+        </div>
+
+        <div class="summary-card">
+          <p>Low stock</p>
+          <h3 id="lowStockCount">0</h3>
+        </div>
+
+        <div class="summary-card">
+          <p>Expired</p>
+          <h3 id="expiredCount">0</h3>
+        </div>
+
+      </div>
+
+      <!-- Medication cards will appear here -->
+      <div id="inventoryList" class="inventory-list">
+
+        <p id="inventoryMessage">
+          Your medications will appear here.
+        </p>
+
+      </div>
+
+    </section>
+
+    <!-- EDIT MEDICATION POP-UP -->
+    <div id="editModal" class="modal-overlay" aria-hidden="true">
+
+      <section
+        class="edit-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="editModalTitle"
+      >
+
+        <div class="form-heading">
+          <h2 id="editModalTitle">Edit medication</h2>
+          <p>Update your medication information below.</p>
+        </div>
+
+        <form id="editMedicationForm">
+
+          <input type="hidden" id="editMedicationId">
+
+          <div class="form-group">
+            <label for="editMedicationName">Medication name *</label>
+            <input
+              type="text"
+              id="editMedicationName"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="editMedicationType">Medication type *</label>
+            <select id="editMedicationType" required>
+              <option value="">Select a medication type</option>
+              <option value="Tablet">Tablet</option>
+              <option value="Capsule">Capsule</option>
+              <option value="Liquid">Liquid</option>
+              <option value="Syrup">Syrup</option>
+              <option value="Lozenge">Lozenge</option>
+              <option value="Injection">Injection</option>
+              <option value="Cream">Cream</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+
+            <div class="form-group">
+              <label for="editQuantity">Current quantity *</label>
+              <input
+                type="number"
+                id="editQuantity"
+                min="0"
+                step="1"
+                required
+              >
+            </div>
+
+            <div class="form-group">
+              <label for="editUnit">Unit *</label>
+              <select id="editUnit" required>
+                <option value="">Select unit</option>
+                <option value="tablets">Tablets</option>
+                <option value="capsules">Capsules</option>
+                <option value="ml">Millilitres (ml)</option>
+                <option value="g">Grams (g)</option>
+                <option value="doses">Doses</option>
+                <option value="pieces">Pieces</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+
+          </div>
+
+          <div class="form-group">
+            <label for="editExpiryDate">Expiry date *</label>
+            <input
+              type="date"
+              id="editExpiryDate"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="editLowStockThreshold">
+              Low inventory alert level
+            </label>
+            <input
+              type="number"
+              id="editLowStockThreshold"
+              min="0"
+              step="1"
+              required
+            >
+            <small>
+              You'll be alerted when your quantity reaches this amount.
+            </small>
+          </div>
+
+          <div class="form-group">
+            <label for="editDescription">Notes (optional)</label>
+            <textarea
+              id="editDescription"
+              rows="3"
+              placeholder="Add any useful notes about this medication..."
+            ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="editMedicationImage">Medication photo (optional)</label>
+
+            <div id="currentMedicationImage"></div>
+
+            <input
+              type="file"
+              id="editMedicationImage"
+              accept="image/jpeg,image/png,image/webp"
+            >
+
+            <small>
+              Upload a replacement photo if you want to change the current one.
+              Maximum size: 5 MB.
+            </small>
+          </div>
+
+          <div class="modal-buttons">
+            <button
+              type="button"
+              id="cancelEditButton"
+              class="cancel-edit-button"
+            >
+              Cancel
+            </button>
+
+            <button type="submit" id="saveEditButton">
+              Save changes
+            </button>
+          </div>
+
+          <p id="editFormMessage" role="status"></p>
+
+        </form>
+
+      </section>
+
+    </div>
+<!-- RECORD MEDICATION USAGE POP-UP -->
+
+<div id="usageModal" class="modal-overlay" aria-hidden="true">
+
+  <section
+    class="edit-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="usageModalTitle"
+  >
+
+    <div class="form-heading">
+      <h2 id="usageModalTitle">Record medication usage</h2>
+      <p>Enter the amount of medication used.</p>
+    </div>
+
+    <form id="usageForm">
+
+      <input type="hidden" id="usageMedicationId">
+
+      <div class="form-group">
+        <label>Medication</label>
+        <p id="usageMedicationName"></p>
+      </div>
+
+      <div class="form-group">
+        <label>Available quantity</label>
+        <p id="usageAvailableQuantity"></p>
+      </div>
+
+      <div class="form-group">
+        <label for="amountUsed">Amount used *</label>
+        <input
+          type="number"
+          id="amountUsed"
+          min="0.01"
+          step="1"
+          placeholder="e.g. 2"
+          required
+        >
+      </div>
+
+      <div class="modal-buttons">
+
+        <button
+          type="button"
+          id="cancelUsageButton"
+          class="cancel-edit-button"
+        >
+          Cancel
+        </button>
+
+        <button type="submit" id="saveUsageButton">
+          Record usage
+        </button>
+
+      </div>
+
+      <p id="usageFormMessage" role="status"></p>
+
+    </form>
+
+  </section>
+
+</div>
+  </main>
+
+  <script src="script.js"></script>
+
+</body>
+</html>
