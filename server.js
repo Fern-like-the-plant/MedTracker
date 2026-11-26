@@ -1,4 +1,3 @@
-
 const express = require("express");
 const mongoose = require("mongoose");
 require("dotenv").config();
@@ -13,8 +12,6 @@ app.use("/api/medications", medicationRoutes);
 
 // Frontend files
 app.use(express.static("public"));
-
-// Main API test
 app.get("/api", (req, res) => {
   res.send("Medication Tracker API is running!");
 });

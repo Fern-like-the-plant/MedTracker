@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medication Tracker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <h1>My Medication Tracker</h1>
+
+  <section>
+    <h2>Add a Medication</h2>
+
+    <form id="medicationForm">
+      <ol class="question-list">
+        <li>
+          <label for="medicationName">What is the medication name?</label>
+          <input type="text" id="medicationName" required>
+        </li>
+
+        <li>
+          <label for="medicationType">What type of medication is it?</label>
+          <select id="medicationType" required>
+            <option value="">Select medication type</option>
+            <option value="Pills">Pills</option>
+            <option value="Capsules">Capsules</option>
+            <option value="Tablets">Tablets</option>
+            <option value="Liquid">Liquid</option>
+            <option value="Cream">Cream</option>
+            <option value="Inhaler">Inhaler</option>
+            <option value="Drops">Drops</option>
+          </select>
+        </li>
+
+        <li>
+          <label for="medicationImage">Medication image URL (optional)</label>
+          <input type="text" id="medicationImage">
+        </li>
+
+        <li>
+          <label for="conditionTreated">What condition does it treat?</label>
+          <input type="text" id="conditionTreated" required>
+        </li>
+
+        <li>
+          <label for="prescribedDose">What is the prescribed dose?</label>
+          <input
+            type="number"
+            id="prescribedDose"
+            placeholder="Quantity per intake"
+            min="0.01"
+            step="any"
+            required
+          >
+          <select id="doseUnit" aria-label="Dose unit" required>
+            <option value="pill">Pill</option>
+            <option value="ml">ml</option>
+            <option value="mg">mg</option>
+            <option value="g">g</option>
+            <option value="application">Application</option>
+          </select>
+        </li>
+
+        <li>
+          <label for="containerQuantity">How much medication is in the container?</label>
+          <input
+            type="number"
+            id="containerQuantity"
+            placeholder="Total quantity"
+            min="0.01"
+            step="any"
+            required
+          >
+          <select id="containerUnit" aria-label="Container unit">
+            <option value="pill">Pills</option>
+            <option value="capsule">Capsules</option>
+            <option value="ml">ml</option>
+            <option value="g">g</option>
+            <option value="application">Applications</option>
+          </select>
+        </li>
+
+        <li>
+          <label for="prescriptionLength">How long is the prescription for?</label>
+          <input
+            type="number"
+            id="prescriptionLength"
+            placeholder="Length"
+            min="1"
+            required
+          >
+          <select id="lengthUnit" aria-label="Prescription length unit">
+            <option value="days">Days</option>
+            <option value="weeks">Weeks</option>
+            <option value="months">Months</option>
+          </select>
+        </li>
+
+        <li>
+          <label for="instructions">Any additional instructions?</label>
+          <input type="text" id="instructions">
+        </li>
+      </ol>
+
+      <button type="submit">Add Medication</button>
+
+    </form>
+
+    <p id="formMessage"></p>
+  </section>
+
+  <hr>
+
+  <section>
+    <h2>My Medications</h2>
+    <div id="medicationDashboard"></div>
+  </section>
+
+  <script src="app.js"></script>
+
+</body>
+</html>
