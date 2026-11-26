@@ -462,6 +462,7 @@ const usageMedicationId = document.getElementById("usageMedicationId");
 const usageMedicationName = document.getElementById("usageMedicationName");
 const usageAvailableQuantity = document.getElementById("usageAvailableQuantity");
 
+
 // ==========================================
 // OPEN EDIT FORM WITH EXISTING INFORMATION
 // ==========================================
