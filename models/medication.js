@@ -3,6 +3,13 @@ const mongoose = require("mongoose");
 
 const medicationSchema = new mongoose.Schema({
 
+  // Firebase user who owns this medication
+userId: {
+  type: String,
+  required: true,
+  index: true
+},
+
   // Medication information
   medicationName: {
     type: String,

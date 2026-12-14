@@ -1,4 +1,38 @@
- 
+// ==========================================
+// FIREBASE AUTHENTICATION
+// ==========================================
+
+import {
+  auth,
+  onAuthStateChanged,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
+  sendPasswordResetEmail,
+  sendEmailVerification
+} from "./firebase-config.js";
+
+// Automatically attach Firebase authentication token
+// to backend API requests.
+
+async function apiFetch(url, options = {}) {
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error("Please sign in to continue.");
+  }
+
+  const token = await user.getIdToken();
+
+  const headers = new Headers(options.headers || {});
+
+  headers.set("Authorization", `Bearer ${token}`);
+
+  return fetch(url, {
+    ...options,
+    headers
+  });
+}
 // ==========================================
 // MEDTRACKER - ELEMENTS
 // ==========================================
@@ -270,7 +304,7 @@ async function loadInventory() {
 
   try {
 
-    const response = await fetch("/api/medications");
+    const response = await apiFetch("/api/medications");
 
     if (!response.ok) {
       throw new Error("Unable to load your medication inventory.");
@@ -334,7 +368,7 @@ medicationForm.addEventListener("submit", async (event) => {
 
   try {
 
-    const response = await fetch("/api/medications", {
+    const response = await apiFetch("/api/medications", {
       method: "POST",
       body: formData
     });
@@ -400,7 +434,152 @@ refreshButton.addEventListener("click", loadInventory);
 // LOAD INVENTORY WHEN PAGE OPENS
 // ==========================================
 
-document.addEventListener("DOMContentLoaded", loadInventory);
+
+// ==========================================
+// FIREBASE AUTHENTICATION
+// ==========================================
+
+// Get authentication elements
+const authSection = document.getElementById("authSection");
+const dashboardSection = document.getElementById("dashboardSection");
+
+const loginForm = document.getElementById("loginForm");
+const registerForm = document.getElementById("registerForm");
+
+const loginMessage = document.getElementById("loginMessage");
+const registerMessage = document.getElementById("registerMessage");
+
+const loginSection = document.getElementById("loginSection");
+const registerSection = document.getElementById("registerSection");
+
+const showRegisterButton = document.getElementById("showRegisterButton");
+const showLoginButton = document.getElementById("showLoginButton");
+const forgotPasswordButton = document.getElementById("forgotPasswordButton");
+const logoutButton = document.getElementById("logoutButton");
+
+
+// Switch to registration form
+showRegisterButton.addEventListener("click", () => {
+  loginSection.hidden = true;
+  registerSection.hidden = false;
+
+  loginMessage.textContent = "";
+  registerMessage.textContent = "";
+});
+
+
+// Switch to login form
+showLoginButton.addEventListener("click", () => {
+  registerSection.hidden = true;
+  loginSection.hidden = false;
+
+  loginMessage.textContent = "";
+  registerMessage.textContent = "";
+});
+
+
+// REGISTER
+registerForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const email = document.getElementById("registerEmail").value.trim();
+  const password = document.getElementById("registerPassword").value;
+  const confirmPassword = document.getElementById("confirmPassword").value;
+
+  registerMessage.textContent = "";
+
+  if (password !== confirmPassword) {
+    registerMessage.textContent = "Passwords do not match.";
+    return;
+  }
+
+  try {
+    await createUserWithEmailAndPassword(auth, email, password);
+
+    registerForm.reset();
+    registerMessage.textContent = "Account created successfully!";
+
+  } catch (error) {
+    registerMessage.textContent = error.message;
+  }
+});
+
+
+// LOGIN
+loginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value;
+
+  loginMessage.textContent = "";
+
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+
+    loginForm.reset();
+
+  } catch (error) {
+    loginMessage.textContent = error.message;
+  }
+});
+
+
+// FORGOT PASSWORD
+forgotPasswordButton.addEventListener("click", async () => {
+  const email = document.getElementById("loginEmail").value.trim();
+
+  if (!email) {
+    loginMessage.textContent = "Please enter your email address first.";
+    return;
+  }
+
+  try {
+    await sendPasswordResetEmail(auth, email);
+
+    loginMessage.textContent = "Password reset email sent. Check your inbox.";
+
+  } catch (error) {
+    loginMessage.textContent = error.message;
+  }
+});
+
+
+// LOGOUT
+logoutButton.addEventListener("click", async () => {
+  try {
+    await signOut(auth);
+  } catch (error) {
+    console.error("Logout error:", error);
+  }
+});
+
+
+// CHECK AUTHENTICATION STATUS
+onAuthStateChanged(auth, (user) => {
+  if (user) {
+    // User is signed in
+    authSection.hidden = true;
+    dashboardSection.hidden = false;
+
+    // Load only this user's medications
+    loadInventory();
+
+  } else {
+    // User is signed out
+    authSection.hidden = false;
+    dashboardSection.hidden = true;
+
+    // Show the login form
+    loginSection.hidden = false;
+    registerSection.hidden = true;
+
+    // Clear authentication messages
+    loginMessage.textContent = "";
+    registerMessage.textContent = "";
+  }
+});
+
 
 
 // ==========================================
@@ -479,7 +658,7 @@ inventoryList.addEventListener("click", async (event) => {
 
   try {
 
-    const response = await fetch("/api/medications");
+    const response = await apiFetch("/api/medications");
 
     if (!response.ok) {
       throw new Error("Unable to retrieve medication.");
@@ -637,8 +816,8 @@ editMedicationForm.addEventListener("submit", async (event) => {
 
   try {
 
-    const response = await fetch(
-      `/api/medications/${encodeURIComponent(medicationId)}`,
+const response = await apiFetch(
+  `/api/medications/${encodeURIComponent(medicationId)}`,
       {
         method: "PUT",
         body: formData
@@ -741,7 +920,7 @@ inventoryList.addEventListener("click", async (event) => {
 
   try {
 
-    const response = await fetch("/api/medications");
+    const response = await apiFetch("/api/medications");
 
     if (!response.ok) {
       throw new Error("Unable to retrieve medication.");
@@ -820,8 +999,8 @@ usageForm.addEventListener("submit", async (event) => {
 
   try {
 
-    const response = await fetch(
-      `/api/medications/${encodeURIComponent(medicationId)}/usage`,
+    const response = await apiFetch(
+  `/api/medications/${encodeURIComponent(medicationId)}/usage`,
       {
         method: "POST",
         headers: {
@@ -896,7 +1075,7 @@ document.getElementById("inventoryList").addEventListener("click", async functio
   if (!confirmed) return;
 
   try {
-    const response = await fetch(`/api/medications/${medicationId}`, {
+    const response = await apiFetch(`/api/medications/${medicationId}`, {
       method: "DELETE"
     });
 

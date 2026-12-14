@@ -2,9 +2,13 @@
 const express = require("express");
 const router = express.Router();
 
+const verifyToken = require("../middleware/verifyToken");
 const multer = require("multer");
 const cloudinary = require("../config/cloudinary");
 const Medication = require("../models/medication");
+
+// Require authentication for all medication routes
+router.use(verifyToken);
 
 // Receive images in memory before uploading to Cloudinary
 const upload = multer({
@@ -45,9 +49,14 @@ function uploadToCloudinary(buffer) {
   });
 }
 
-// Add a new medication
+// ==========================================
+// ADD A NEW MEDICATION
+// ==========================================
+
 router.post("/", upload.single("medicationImage"), async (req, res) => {
   let uploadedImage = null;
+  const userId = req.user.uid;
+
 
   try {
     const {
@@ -77,7 +86,7 @@ router.post("/", upload.single("medicationImage"), async (req, res) => {
       Number(quantity) < 0 ||
       (lowStockThreshold !== undefined &&
         (!Number.isFinite(Number(lowStockThreshold)) ||
-         Number(lowStockThreshold) < 0))
+          Number(lowStockThreshold) < 0))
     ) {
       return res.status(400).json({
         message: "Please enter valid inventory quantities."
@@ -97,6 +106,9 @@ router.post("/", upload.single("medicationImage"), async (req, res) => {
     }
 
     const medication = new Medication({
+      // Assign medication to authenticated Firebase user
+      userId: req.user.uid,
+
       medicationName,
       medicationType,
       description: description || "",
@@ -138,10 +150,15 @@ router.post("/", upload.single("medicationImage"), async (req, res) => {
   }
 });
 
-// Retrieve all medications
+// ==========================================
+// RETRIEVE ALL USER MEDICATIONS
+// ==========================================
+
 router.get("/", async (req, res) => {
   try {
-    const medications = await Medication.find().sort({ createdAt: -1 });
+    const medications = await Medication.find({
+     userId: req.user.uid
+    }).sort({ createdAt: -1 });
 
     res.json(medications);
 
@@ -158,17 +175,10 @@ router.get("/", async (req, res) => {
 // EDIT AN EXISTING MEDICATION
 // ==========================================
 
-
-// ==========================================
-// EDIT AN EXISTING MEDICATION
-// ==========================================
-
 router.put("/:id", upload.single("medicationImage"), async (req, res) => {
-
   let uploadedImage = null;
 
   try {
-
     const {
       medicationName,
       medicationType,
@@ -179,8 +189,11 @@ router.put("/:id", upload.single("medicationImage"), async (req, res) => {
       lowStockThreshold
     } = req.body;
 
-    // Find medication in MongoDB
-    const medication = await Medication.findById(req.params.id);
+    // Find medication belonging to authenticated user
+    const medication = await Medication.findOne({
+      _id: req.params.id,
+      userId: req.user.uid
+    });
 
     if (!medication) {
       return res.status(404).json({
@@ -229,10 +242,10 @@ router.put("/:id", upload.single("medicationImage"), async (req, res) => {
       });
     }
 
-    // Keep track of the previous image
+    // Keep track of previous image
     const oldImagePublicId = medication.medicationImage?.publicId;
 
-    // Upload replacement image only if one was selected
+    // Upload replacement image if selected
     if (req.file) {
       uploadedImage = await uploadToCloudinary(req.file.buffer);
 
@@ -252,10 +265,9 @@ router.put("/:id", upload.single("medicationImage"), async (req, res) => {
     medication.lowStockThreshold = parsedThreshold;
     medication.updatedAt = new Date();
 
-    // Save changes to MongoDB
     await medication.save();
 
-    // Delete previous Cloudinary image after successful save
+    // Delete previous image after successful save
     if (
       uploadedImage &&
       oldImagePublicId &&
@@ -274,8 +286,6 @@ router.put("/:id", upload.single("medicationImage"), async (req, res) => {
     });
 
   } catch (error) {
-
-    // If saving fails, clean up the newly uploaded image
     if (uploadedImage) {
       try {
         await cloudinary.uploader.destroy(uploadedImage.public_id);
@@ -289,9 +299,7 @@ router.put("/:id", upload.single("medicationImage"), async (req, res) => {
     res.status(500).json({
       message: "Unable to update medication."
     });
-
   }
-
 });
 
 // ==========================================
@@ -299,13 +307,14 @@ router.put("/:id", upload.single("medicationImage"), async (req, res) => {
 // ==========================================
 
 router.post("/:id/usage", async (req, res) => {
-
   try {
-
     const { amountUsed } = req.body;
 
-    // Find medication
-    const medication = await Medication.findById(req.params.id);
+    // Find medication belonging to authenticated user
+    const medication = await Medication.findOne({
+      _id: req.params.id,
+      userId: req.user.uid
+    });
 
     if (!medication) {
       return res.status(404).json({
@@ -335,16 +344,14 @@ router.post("/:id/usage", async (req, res) => {
     // Subtract the amount used
     medication.quantity -= parsedAmount;
 
-    // Save the usage record
+    // Save usage record
     medication.usageHistory.push({
       amountUsed: parsedAmount,
       date: new Date()
     });
 
-    // Update timestamp
     medication.updatedAt = new Date();
 
-    // Save changes to MongoDB
     await medication.save();
 
     res.json({
@@ -353,29 +360,31 @@ router.post("/:id/usage", async (req, res) => {
     });
 
   } catch (error) {
-
     console.error("Medication usage error:", error);
 
     res.status(500).json({
       message: "Unable to record medication usage."
     });
-
   }
-
 });
-// DELETE a medication
+
+// ==========================================
+// DELETE A MEDICATION
+// ==========================================
+
 router.delete("/:id", async (req, res) => {
   try {
-    const medication = await Medication.findById(req.params.id);
+    // Find and delete only if medication belongs to user
+    const medication = await Medication.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.user.uid
+    });
 
     if (!medication) {
       return res.status(404).json({
         message: "Medication not found."
       });
     }
-
-    // Delete the medication from MongoDB
-    await Medication.findByIdAndDelete(req.params.id);
 
     // Delete its Cloudinary image, if one exists
     if (medication.medicationImage?.publicId) {

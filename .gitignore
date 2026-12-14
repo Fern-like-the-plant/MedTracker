@@ -1,5 +1,14 @@
-# Ignore all .env files
+# Dependencies
 node_modules/
+
+# Environment variables
 .env
+
+# System files
 .DS_Store
+
+# Firebase Admin private credentials
+config/serviceAccountKey.json
+
+# Local editor settings
 .vscode/
