@@ -9,11 +9,10 @@ import {
   signInWithEmailAndPassword,
   signOut,
   sendPasswordResetEmail,
+  updateProfile,
   sendEmailVerification
 } from "./firebase-config.js";
 
-// Automatically attach Firebase authentication token
-// to backend API requests.
 
 async function apiFetch(url, options = {}) {
   const user = auth.currentUser;
@@ -44,6 +43,14 @@ const submitButton = document.getElementById("submitButton");
 const inventoryList = document.getElementById("inventoryList");
 const inventoryMessage = document.getElementById("inventoryMessage");
 const refreshButton = document.getElementById("refreshInventory");
+
+// Medication type filter
+const medicationTypeFilter = document.getElementById(
+  "medicationTypeFilter"
+);
+
+// Store all medications retrieved from MongoDB
+let allMedications = [];
 
 const totalMedications = document.getElementById("totalMedications");
 const lowStockCount = document.getElementById("lowStockCount");
@@ -152,6 +159,28 @@ function getMedicationStatus(medication) {
   };
 }
 
+// ==========================================
+// FILTER MEDICATIONS BY TYPE
+// ==========================================
+
+function filterMedications() {
+
+  const selectedType = medicationTypeFilter.value;
+
+  let filteredMedications = allMedications;
+
+  if (selectedType !== "all") {
+    filteredMedications = allMedications.filter(
+      (medication) =>
+        medication.medicationType === selectedType
+    );
+  }
+
+  displayMedications(filteredMedications);
+}
+
+// Listen for filter changes
+medicationTypeFilter.addEventListener("change", filterMedications);
 
 // ==========================================
 // DISPLAY MEDICATION CARDS
@@ -312,9 +341,14 @@ async function loadInventory() {
 
     const medications = await response.json();
 
-    updateInventorySummary(medications);
+// Save all medications for filtering
+allMedications = medications;
 
-    displayMedications(medications);
+// Update summary using the complete inventory
+updateInventorySummary(allMedications);
+
+// Display medications according to selected filter
+filterMedications();
 
   } catch (error) {
 
@@ -479,29 +513,83 @@ showLoginButton.addEventListener("click", () => {
 
 
 // REGISTER
+// ==========================================
+// REGISTER NEW USER
+// ==========================================
+
 registerForm.addEventListener("submit", async (event) => {
+
   event.preventDefault();
 
-  const email = document.getElementById("registerEmail").value.trim();
-  const password = document.getElementById("registerPassword").value;
-  const confirmPassword = document.getElementById("confirmPassword").value;
+  const username = document
+    .getElementById("registerUsername")
+    .value
+    .trim();
+
+  const email = document
+    .getElementById("registerEmail")
+    .value
+    .trim();
+
+  const password = document
+    .getElementById("registerPassword")
+    .value;
+
+  const confirmPassword = document
+    .getElementById("confirmPassword")
+    .value;
 
   registerMessage.textContent = "";
+  registerMessage.className = "";
 
+  // Validate username
+  if (username.length < 2 || username.length > 30) {
+    registerMessage.textContent =
+      "Username must be between 2 and 30 characters.";
+    registerMessage.className = "error";
+    return;
+  }
+
+  // Validate passwords
   if (password !== confirmPassword) {
     registerMessage.textContent = "Passwords do not match.";
+    registerMessage.className = "error";
     return;
   }
 
   try {
-    await createUserWithEmailAndPassword(auth, email, password);
 
+    // Create Firebase account
+    const userCredential =
+      await createUserWithEmailAndPassword(
+        auth,
+        email,
+        password
+      );
+
+    // Save username to Firebase profile
+    await updateProfile(userCredential.user, {
+      displayName: username
+    });
+    updateCabinetTitle(userCredential.user);
+
+    registerMessage.textContent =
+      "Account created successfully!";
+
+    registerMessage.className = "success";
+
+    // Reset registration form
     registerForm.reset();
-    registerMessage.textContent = "Account created successfully!";
 
   } catch (error) {
+
+    console.error("Registration error:", error);
+
     registerMessage.textContent = error.message;
+    registerMessage.className = "error";
+
   }
+
 });
 
 
@@ -554,10 +642,31 @@ logoutButton.addEventListener("click", async () => {
   }
 });
 
+// ==========================================
+// PERSONALIZED MEDICATION CABINET
+// ==========================================
+
+function updateCabinetTitle(user) {
+
+  const cabinetTitle = document.getElementById("cabinetTitle");
+
+  if (!cabinetTitle) return;
+
+  const username = user?.displayName?.trim();
+
+  if (username) {
+    cabinetTitle.textContent =
+      `${username}'s Med Cabinet`;
+  } else {
+    cabinetTitle.textContent = "My Med Cabinet";
+  }
+
+}
 
 // CHECK AUTHENTICATION STATUS
 onAuthStateChanged(auth, (user) => {
   if (user) {
+    updateCabinetTitle(user);
     // User is signed in
     authSection.hidden = true;
     dashboardSection.hidden = false;

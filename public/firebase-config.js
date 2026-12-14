@@ -8,7 +8,8 @@ import {
   signOut,
   sendPasswordResetEmail,
   onAuthStateChanged,
-  sendEmailVerification
+  sendEmailVerification,
+  updateProfile
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
 
 const firebaseConfig = {
@@ -30,5 +31,6 @@ export {
   signOut,
   sendPasswordResetEmail,
   onAuthStateChanged,
-  sendEmailVerification
+  sendEmailVerification,
+  updateProfile
 };

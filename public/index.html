@@ -14,7 +14,7 @@
 <body>
 
   <header class="header">
-    <h1>MedTracker</h1>
+    <h1 id="cabinetTitle">My Med Cabinet</h1>
     <p>Your medication inventory, organized.</p>
   </header>
 
@@ -82,6 +82,18 @@
       </div>
 
       <form id="registerForm">
+
+        <div class="form-group">
+    <label for="registerUsername">Username</label>
+    <input
+        type="text"
+        id="registerUsername"
+        placeholder="Choose a username"
+        minlength="2"
+        maxlength="30"
+        required
+    >
+</div>
 
         <div class="form-group">
           <label for="registerEmail">Email address</label>
@@ -300,6 +312,24 @@
         </div>
 
       </div>
+
+<div class="filter-container">
+    <label for="medicationTypeFilter">
+        Filter by medication type:
+    </label>
+
+    <select id="medicationTypeFilter">
+        <option value="all">All medication types</option>
+        <option value="Tablet">Tablet</option>
+        <option value="Capsule">Capsule</option>
+        <option value="Liquid">Liquid</option>
+        <option value="Syrup">Syrup</option>
+        <option value="Lozenge">Lozenge</option>
+        <option value="Injection">Injection</option>
+        <option value="Cream">Cream</option>
+        <option value="Other">Other</option>
+    </select>
+</div>
 
       <!-- Medication cards will appear here -->
       <div id="inventoryList" class="inventory-list">
